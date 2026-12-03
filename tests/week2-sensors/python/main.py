@@ -9,10 +9,10 @@ import time
 SENSORS = {0x39: "APDS9960 gesture sensor", 0x5A: "MPR121 touch sensor"}
 started = False
 
-# The sensor names directions from its own point of view.
-# If a swipe comes out wrong (like left shows as right), swap the words here.
-# Example: if left and right are backwards, use "left": "right", "right": "left"
-FIX_DIRECTION = {"up": "up", "down": "down", "left": "left", "right": "right"}
+# The sensor names directions from its own point of view, and ours is
+# turned around compared to the player, so every direction gets flipped here.
+# If the sensor gets mounted a different way later, change these words.
+FIX_DIRECTION = {"up": "down", "down": "up", "left": "right", "right": "left"}
 
 
 # The sketch calls these three whenever something happens
