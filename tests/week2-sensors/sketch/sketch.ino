@@ -17,7 +17,8 @@ const int RELEASE_LEVEL = 10;
 const int TOUCH_GAP_MS = 150;   // ignore the same pad again this soon (stops double taps)
 
 // Swipe tuning
-const int MIN_LIGHT = 10;       // ignore readings weaker than this (hand too far away)
+const int HAND_START = 15;      // how close a hand has to get before the sensor starts watching (lower = farther)
+const int MIN_LIGHT = 5;        // ignore readings weaker than this (lower = farther, but more noise)
 const int MIN_MOVE = 30;        // how far the hand has to travel to count as a swipe
 const int SWIPE_GAP_MS = 400;   // ignore swipes this soon after one
 
@@ -135,6 +136,14 @@ void setup() {
 
   gestureOk = gesture.begin(10, APDS9960_AGAIN_4X, 0x39, &Wire1);
   if (gestureOk) {
+    // Reach farther: brightest IR light, most sensitive sensor,
+    // and start watching while the hand is still far away.
+    // If swipes right on top of the sensor stop working, change GGAIN_8 to GGAIN_4.
+    gesture.setLED(APDS9960_LEDDRIVE_100MA, APDS9960_LEDBOOST_300PCNT);
+    gesture.setGestureGain(APDS9960_GGAIN_8);
+    gesture.setProxGain(APDS9960_PGAIN_8X);
+    gesture.setGestureProximityThreshold(HAND_START);
+
     gesture.enableProximity(true);
     gesture.enableGesture(true);
   }

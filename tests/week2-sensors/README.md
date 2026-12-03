@@ -33,7 +33,8 @@ You should also hear a half-second beep.
 
 - Nothing found: check the Qwiic cables are clicked all the way in.
 - Only one address found: swap the two cables to see if one is bad.
-- No swipes: move your hand about 5 to 10 cm above the sensor, a bit slower.
+- No swipes: move your hand about 5 to 15 cm above the sensor, a bit slower.
+- Want more range: lower `HAND_START` and `MIN_LIGHT` in `sketch.ino`. Swipes from too far or random swipes on their own: raise them.
 
 ## If it says the wrong thing
 
