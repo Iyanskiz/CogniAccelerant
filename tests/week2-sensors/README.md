@@ -1,21 +1,21 @@
 # Week 2: sensor test
 
-Checks that both sensors and the piezo work before any game code uses them.
+Makes sure both sensors and the piezo work before the game uses them.
 
 ## Hook-up
 
-1. Solder the header pins onto the MPR121.
-2. Chain the Qwiic cables: UNO Q Qwiic port → APDS9960 → MPR121.
-3. Piezo: one leg to D9, the other to GND.
+1. Chain the Qwiic cables: UNO Q → APDS9960 → MPR121
+2. Piezo: one leg to D9, the other to GND
 
 ## Libraries
 
-In App Lab, add these two libraries to the sketch before running:
+Add these in App Lab before running:
 
 - Adafruit MPR121
 - Adafruit APDS9960 Library
+- Adafruit BusIO
 
-## What you should see in the console
+## What you should see
 
 ```
 Scanning the Qwiic port...
@@ -27,18 +27,15 @@ Touched pad 0
 Swiped left
 ```
 
-You should also hear a half-second beep.
+And a half second beep if the piezo is hooked up.
 
-## If something's missing
+## If something's off
 
-- Nothing found: check the Qwiic cables are clicked all the way in.
-- Only one address found: swap the two cables to see if one is bad.
-- No swipes: move your hand about 5 to 15 cm above the sensor, a bit slower.
-- Want more range: lower `HAND_START` and `MIN_LIGHT` in `sketch.ino`. Swipes from too far or random swipes on their own: raise them.
-
-## If it says the wrong thing
-
-- Wrong swipe direction every time: the sensor is just turned a different way than you. Swap the words in `FIX_DIRECTION` at the top of `main.py`. Only do this if it's wrong every single time, not just sometimes.
-- Swipes sometimes wrong: swipe all the way across in one smooth move, starting and ending past the edges of the sensor. The sketch compares where your hand came in with where it left, so a full swipe reads best. If small wiggles count as swipes, raise `MIN_MOVE` in `sketch.ino`; if real swipes get missed, lower it.
-- Wrong pad number: don't touch any pads while the app starts (that's when it learns "not touched"). Bare holes sit close together, so it reports whichever pad your finger presses hardest. Proper copper pads spaced apart fix this for good.
-- Pads trigger by themselves: raise `TOUCH_LEVEL` and `RELEASE_LEVEL` in `sketch.ino`. Missed touches: lower them.
+- Nothing found: push the Qwiic cables in all the way
+- Only one found: swap the cables, one might be bad
+- No swipes: keep your hand 5-15 cm above it and go a bit slower
+- Swipes sometimes wrong: swipe all the way across in one smooth move
+- Swipes wrong every time: swap the words in `FIX_DIRECTION` in `main.py`
+- Want more range: lower `HAND_START` and `MIN_LIGHT` in `sketch.ino` (raise them if it picks up random swipes)
+- Wrong pad number: don't touch anything while it starts up
+- Pads go off by themselves: raise `TOUCH_LEVEL` and `RELEASE_LEVEL`. Missing touches: lower them

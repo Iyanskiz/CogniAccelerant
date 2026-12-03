@@ -1,7 +1,4 @@
-# CogniAccelerant - week 2 sensor test
-# 1. Scans the Qwiic port so you can see both sensors were found.
-# 2. Plays a test tone on the piezo.
-# 3. Prints every pad touch and every swipe.
+# week 2 test: find both sensors, beep once, then print every touch and swipe
 
 from arduino.app_utils import *
 import time
@@ -9,13 +6,11 @@ import time
 SENSORS = {0x39: "APDS9960 gesture sensor", 0x5A: "MPR121 touch sensor"}
 started = False
 
-# The sensor names directions from its own point of view.
-# If a swipe comes out wrong EVERY time (like left always shows as right),
-# swap the words here. Example: "left": "right", "right": "left"
+# only change this if a direction is wrong EVERY time
+# like if left always shows right, do "left": "right", "right": "left"
 FIX_DIRECTION = {"up": "up", "down": "down", "left": "left", "right": "right"}
 
 
-# The sketch calls these three whenever something happens
 def on_i2c_found(addr):
     print("Found", hex(addr), "-", SENSORS.get(addr, "something else"))
 
@@ -36,7 +31,7 @@ Bridge.provide("swiped", on_swiped)
 def loop():
     global started
 
-    # Run the scan and the tone once, right after the app starts
+    # only do the scan and beep once at the start
     if not started:
         print("Scanning the Qwiic port...")
         Bridge.call("scan_i2c")
