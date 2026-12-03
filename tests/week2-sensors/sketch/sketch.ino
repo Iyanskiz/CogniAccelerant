@@ -26,12 +26,23 @@ void scan_i2c() {
   }
 }
 
-// Python calls this to play a tone on the piezo
+// Python calls this to play a tone on the piezo.
+// The UNO Q doesn't have tone(), so we make the sound ourselves:
+// flick the pin on and off really fast, freq times every second.
 void beep(int freq, int ms) {
-  tone(PIEZO_PIN, freq, ms);
+  if (freq <= 0) return;
+  long halfWave = 500000L / freq;          // microseconds the pin stays on (then off)
+  long waves = (long)freq * ms / 1000;     // how many on/off flicks fit in ms
+  for (long i = 0; i < waves; i++) {
+    digitalWrite(PIEZO_PIN, HIGH);
+    delayMicroseconds(halfWave);
+    digitalWrite(PIEZO_PIN, LOW);
+    delayMicroseconds(halfWave);
+  }
 }
 
 void setup() {
+  pinMode(PIEZO_PIN, OUTPUT);
   Wire1.begin();  // Wire1 is the Qwiic port on the UNO Q
 
   touchOk = touch.begin(0x5A, &Wire1);
