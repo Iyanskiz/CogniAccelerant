@@ -37,7 +37,7 @@ You should also hear a half-second beep.
 
 ## If it says the wrong thing
 
-- Wrong swipe direction every time: the sensor is just turned a different way than you. Swap the words in `FIX_DIRECTION` at the top of `main.py`. (It's already set to flip all four, which matched our first test.)
-- Swipes sometimes wrong: swipe all the way across in one smooth move, then pull your hand away. Swipes are ignored for 0.6 s after each one so pulling back doesn't count.
+- Wrong swipe direction every time: the sensor is just turned a different way than you. Swap the words in `FIX_DIRECTION` at the top of `main.py`. Only do this if it's wrong every single time, not just sometimes.
+- Swipes sometimes wrong: swipe all the way across in one smooth move, starting and ending past the edges of the sensor. The sketch compares where your hand came in with where it left, so a full swipe reads best. If small wiggles count as swipes, raise `MIN_MOVE` in `sketch.ino`; if real swipes get missed, lower it.
 - Wrong pad number: don't touch any pads while the app starts (that's when it learns "not touched"). Bare holes sit close together, so it reports whichever pad your finger presses hardest. Proper copper pads spaced apart fix this for good.
 - Pads trigger by themselves: raise `TOUCH_LEVEL` and `RELEASE_LEVEL` in `sketch.ino`. Missed touches: lower them.
