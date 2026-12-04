@@ -6,6 +6,8 @@
 #include <Adafruit_APDS9960.h>
 
 const int PIEZO_PIN = 9;
+const int LED_PINS[4] = {2, 3, 4, 5};  // red, blue, yellow, green
+const int LED_ON_MS = 200;
 
 // touch settings (higher = need to press harder)
 const int TOUCH_LEVEL = 20;
@@ -15,7 +17,8 @@ const int TOUCH_GAP_MS = 150;   // stops one tap counting twice
 // swipe settings (lower HAND_START and MIN_LIGHT = more range but more noise)
 const int HAND_START = 15;
 const int MIN_LIGHT = 5;
-const int MIN_MOVE = 30;        // how far your hand has to move to count
+const int MAX_LIGHT = 250;      // above this it's maxed out and can't tell direction
+const int MIN_MOVE = 20;        // how far your hand has to move to count
 const int SWIPE_GAP_MS = 400;
 
 Adafruit_MPR121 touch;
@@ -30,6 +33,18 @@ unsigned long lastSwipeTime = 0;
 bool swiping = false;
 int firstUD, firstLR, lastUD, lastLR;
 unsigned long lastHandTime = 0;
+
+int litLed = -1;
+unsigned long ledOnTime = 0;
+
+// up = red, right = blue, down = yellow, left = green (same for pads 0-3)
+void flashLed(int led) {
+  if (led < 0 || led > 3) return;
+  if (litLed >= 0) digitalWrite(LED_PINS[litLed], LOW);
+  digitalWrite(LED_PINS[led], HIGH);
+  litLed = led;
+  ledOnTime = millis();
+}
 
 // checks every address on the qwiic port and reports what answers
 void scan_i2c() {
@@ -67,11 +82,11 @@ void sendSwipe(int moveUD, int moveLR) {
   if (millis() - lastSwipeTime < SWIPE_GAP_MS) return;           // too soon
 
   if (abs(moveUD) > abs(moveLR)) {
-    if (moveUD > 0) Bridge.notify("swiped", "down");
-    else            Bridge.notify("swiped", "up");
+    if (moveUD > 0) { Bridge.notify("swiped", "down"); flashLed(2); }
+    else            { Bridge.notify("swiped", "up");   flashLed(0); }
   } else {
-    if (moveLR > 0) Bridge.notify("swiped", "right");
-    else            Bridge.notify("swiped", "left");
+    if (moveLR > 0) { Bridge.notify("swiped", "right"); flashLed(1); }
+    else            { Bridge.notify("swiped", "left");  flashLed(3); }
   }
   lastSwipeTime = millis();
 }
@@ -90,8 +105,13 @@ void checkGesture() {
     int l = Wire1.read();
     int r = Wire1.read();
 
-    // skip it if the hand is too far away
-    if (u > MIN_LIGHT && d > MIN_LIGHT && l > MIN_LIGHT && r > MIN_LIGHT) {
+    // skip it if the hand is too far away or so close everything's maxed out
+    bool farEnough = u > MIN_LIGHT && d > MIN_LIGHT && l > MIN_LIGHT && r > MIN_LIGHT;
+    bool maxedOut = u >= MAX_LIGHT && d >= MAX_LIGHT && l >= MAX_LIGHT && r >= MAX_LIGHT;
+    if (farEnough) {
+      lastHandTime = millis();  // hand's still there even if it's maxed out
+    }
+    if (farEnough && !maxedOut) {
       int ud = (u - d) * 100 / (u + d);
       int lr = (l - r) * 100 / (l + r);
       if (!swiping) {
@@ -101,7 +121,6 @@ void checkGesture() {
       }
       lastUD = ud;
       lastLR = lr;
-      lastHandTime = millis();
     }
   }
 
@@ -114,6 +133,9 @@ void checkGesture() {
 
 void setup() {
   pinMode(PIEZO_PIN, OUTPUT);
+  for (int i = 0; i < 4; i++) {
+    pinMode(LED_PINS[i], OUTPUT);
+  }
   Wire1.begin();  // Wire1 = the qwiic port
 
   // don't touch the pads while it starts up
@@ -160,6 +182,7 @@ void loop() {
 
     if (bestPad >= 0 && millis() - lastPadTime[bestPad] > TOUCH_GAP_MS) {
       Bridge.notify("touched", bestPad);
+      flashLed(bestPad);
       lastPadTime[bestPad] = millis();
     }
     lastTouched = now;
@@ -167,6 +190,11 @@ void loop() {
 
   if (gestureOk) {
     checkGesture();
+  }
+
+  if (litLed >= 0 && millis() - ledOnTime > LED_ON_MS) {
+    digitalWrite(LED_PINS[litLed], LOW);
+    litLed = -1;
   }
 
   delay(10);

@@ -6,6 +6,7 @@ Makes sure both sensors and the piezo work before the game uses them.
 
 1. Chain the Qwiic cables: UNO Q → APDS9960 → MPR121
 2. Piezo: one leg to D9, the other to GND
+3. LEDs (optional): same as week 1, red D2, blue D3, yellow D4, green D5, each through a 180Ω resistor to GND
 
 ## Libraries
 
@@ -28,6 +29,8 @@ Swiped left
 ```
 
 And a half second beep if the piezo is hooked up.
+
+If the LEDs are hooked up, each swipe or touch flashes its color: up or pad 0 = red, right or pad 1 = blue, down or pad 2 = yellow, left or pad 3 = green.
 
 ## If something's off
 
