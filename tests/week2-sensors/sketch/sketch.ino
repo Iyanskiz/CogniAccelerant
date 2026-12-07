@@ -14,20 +14,25 @@ const int TOUCH_LEVEL = 20;
 const int RELEASE_LEVEL = 10;
 const int TOUCH_GAP_MS = 150;   // stops one tap counting twice
 
-// swipe settings (lower HAND_START and MIN_LIGHT = more range but more noise)
-const int HAND_START = 15;
-const int MIN_LIGHT = 5;
+// swipe settings
+const int HAND_START = 15;      // how close your hand has to be before it starts watching (lower = farther)
+const int MIN_LIGHT = 5;        // below this there's no hand
 const int MAX_LIGHT = 250;      // above this it's maxed out and can't tell direction
 const int MIN_MOVE = 20;        // how far your hand has to move to count
-const int MIN_SAMPLES = 4;      // less than this is probably just noise
+const int MIN_SAMPLES = 3;      // less than this is probably just noise
 const int EDGE_SAMPLES = 3;     // averages this many readings at the start and end
 const int SWIPE_GAP_MS = 400;
 
 // if every swipe comes out turned the wrong way, try 1, 2 or 3
-// (it's how many quarter turns the sensor is rotated on the board)
+// (it's how many quarter turns the sensor is rotated)
 const int TURN = 0;
 
 const char* DIRECTIONS[4] = {"up", "right", "down", "left"};
+
+// the sensor turns its own gain down if your hand keeps maxing it out,
+// and back up if your hand is too faint. starts at 4x
+const int GAIN_NAMES[4] = {1, 2, 4, 8};
+int gainLevel = 2;
 
 Adafruit_MPR121 touch;
 Adafruit_APDS9960 gesture;
@@ -38,11 +43,14 @@ unsigned long lastPadTime[12];
 unsigned long lastSwipeTime = 0;
 
 // for tracking a swipe from start to end
-bool swiping = false;
-int sampleCount = 0;
-long firstUDSum, firstLRSum;
-int lastUD[EDGE_SAMPLES], lastLR[EDGE_SAMPLES];
+bool handHere = false;
 unsigned long lastHandTime = 0;
+int handCount = 0;     // readings with a hand over it
+int maxedCount = 0;    // readings where it was totally maxed out
+int brightest = 0;
+int sampleCount = 0;   // readings good enough to use
+long firstUDSum = 0, firstLRSum = 0;
+int lastUD[EDGE_SAMPLES], lastLR[EDGE_SAMPLES];
 
 int litLed = -1;
 unsigned long ledOnTime = 0;
@@ -87,13 +95,22 @@ uint8_t readGestureReg(uint8_t reg) {
   return Wire1.available() ? Wire1.read() : 0;
 }
 
+void writeGestureReg(uint8_t reg, uint8_t value) {
+  Wire1.beginTransmission(0x39);
+  Wire1.write(reg);
+  Wire1.write(value);
+  Wire1.endTransmission();
+}
+
+// gain lives in bits 5-6 of register 0xA3
+void setGain(int level) {
+  gainLevel = constrain(level, 0, 3);
+  uint8_t value = readGestureReg(0xA3);
+  value = (value & ~0x60) | (gainLevel << 5);
+  writeGestureReg(0xA3, value);
+}
+
 void addSample(int ud, int lr) {
-  if (!swiping) {
-    swiping = true;
-    sampleCount = 0;
-    firstUDSum = 0;
-    firstLRSum = 0;
-  }
   if (sampleCount < EDGE_SAMPLES) {
     firstUDSum += ud;
     firstLRSum += lr;
@@ -104,24 +121,46 @@ void addSample(int ud, int lr) {
 }
 
 void finishSwipe() {
-  swiping = false;
-  if (sampleCount < MIN_SAMPLES) return;  // too quick to be real
-
   // average the first few and last few readings so one bad one doesn't flip it
-  int n = min(sampleCount, EDGE_SAMPLES);
-  long lastUDSum = 0, lastLRSum = 0;
-  for (int i = 0; i < n; i++) {
-    lastUDSum += lastUD[i];
-    lastLRSum += lastLR[i];
+  int moveUD = 0, moveLR = 0;
+  if (sampleCount > 0) {
+    int n = min(sampleCount, EDGE_SAMPLES);
+    long lastUDSum = 0, lastLRSum = 0;
+    for (int i = 0; i < n; i++) {
+      lastUDSum += lastUD[i];
+      lastLRSum += lastLR[i];
+    }
+    moveUD = (lastUDSum - firstUDSum) / n;
+    moveLR = (lastLRSum - firstLRSum) / n;
   }
-  int moveUD = (lastUDSum - firstUDSum) / n;
-  int moveLR = (lastLRSum - firstLRSum) / n;
 
   // lets python print the numbers so you can tune the settings
-  Bridge.notify("swipe_info", moveUD, moveLR, sampleCount);
+  Bridge.notify("swipe_info", moveUD, moveLR, sampleCount, GAIN_NAMES[gainLevel]);
 
-  if (abs(moveUD) < MIN_MOVE && abs(moveLR) < MIN_MOVE) return;  // too small
-  if (millis() - lastSwipeTime < SWIPE_GAP_MS) return;           // too soon
+  bool tooFew = sampleCount < MIN_SAMPLES;
+  bool tooSmall = abs(moveUD) < MIN_MOVE && abs(moveLR) < MIN_MOVE;
+  bool tooSoon = millis() - lastSwipeTime < SWIPE_GAP_MS;
+
+  // fix the gain for next time
+  if (maxedCount * 2 > handCount && gainLevel > 0) {
+    setGain(gainLevel - 1);
+  } else if (brightest < 100 && gainLevel < 3) {
+    setGain(gainLevel + 1);
+  }
+
+  // reset for the next swipe
+  handHere = false;
+  handCount = 0;
+  maxedCount = 0;
+  brightest = 0;
+  sampleCount = 0;
+  firstUDSum = 0;
+  firstLRSum = 0;
+
+  if (tooSoon) return;
+  if (tooFew || tooSmall) {
+    return;
+  }
 
   int dir;
   if (abs(moveUD) > abs(moveLR)) dir = moveUD > 0 ? 2 : 0;  // down : up
@@ -137,38 +176,36 @@ void finishSwipe() {
 // i compare where the hand came in vs where it left to get the direction
 void checkGesture() {
   int samples = readGestureReg(0xAE);
-
-  // grab them 8 at a time so the sensor's memory doesn't fill up and lose some
-  while (samples > 0) {
-    int chunk = min(samples, 8);
+  for (int i = 0; i < samples; i++) {
     Wire1.beginTransmission(0x39);
     Wire1.write(0xFC);
     Wire1.endTransmission(false);
-    Wire1.requestFrom(0x39, chunk * 4);
+    Wire1.requestFrom(0x39, 4);
+    if (Wire1.available() < 4) return;
+    int u = Wire1.read();
+    int d = Wire1.read();
+    int l = Wire1.read();
+    int r = Wire1.read();
 
-    for (int i = 0; i < chunk; i++) {
-      if (Wire1.available() < 4) return;
-      int u = Wire1.read();
-      int d = Wire1.read();
-      int l = Wire1.read();
-      int r = Wire1.read();
+    bool farEnough = u > MIN_LIGHT && d > MIN_LIGHT && l > MIN_LIGHT && r > MIN_LIGHT;
+    if (!farEnough) continue;
 
-      bool farEnough = u > MIN_LIGHT && d > MIN_LIGHT && l > MIN_LIGHT && r > MIN_LIGHT;
-      if (farEnough) {
-        lastHandTime = millis();  // hand's still there even if it's maxed out
-      }
+    handHere = true;
+    lastHandTime = millis();
+    handCount++;
+    brightest = max(brightest, max(max(u, d), max(l, r)));
 
-      // if any of them is maxed out the direction math gets thrown off, so skip it
-      bool maxedOut = u >= MAX_LIGHT || d >= MAX_LIGHT || l >= MAX_LIGHT || r >= MAX_LIGHT;
-      if (farEnough && !maxedOut) {
-        addSample((u - d) * 100 / (u + d), (l - r) * 100 / (l + r));
-      }
+    // all 4 maxed out means it can't tell anything, so skip it
+    bool maxedOut = u >= MAX_LIGHT && d >= MAX_LIGHT && l >= MAX_LIGHT && r >= MAX_LIGHT;
+    if (maxedOut) {
+      maxedCount++;
+    } else {
+      addSample((u - d) * 100 / (u + d), (l - r) * 100 / (l + r));
     }
-    samples -= chunk;
   }
 
   // hand's gone so the swipe is done
-  if (swiping && millis() - lastHandTime > 100) {
+  if (handHere && millis() - lastHandTime > 100) {
     finishSwipe();
   }
 }
@@ -196,14 +233,12 @@ void setup() {
 
   gestureOk = gesture.begin(10, APDS9960_AGAIN_4X, 0x39, &Wire1);
   if (gestureOk) {
-    // max range settings. if swipes right on top stop working, change GGAIN_8 to GGAIN_4
     gesture.setLED(APDS9960_LEDDRIVE_100MA, APDS9960_LEDBOOST_300PCNT);
-    gesture.setGestureGain(APDS9960_GGAIN_8);
     gesture.setProxGain(APDS9960_PGAIN_8X);
     gesture.setGestureProximityThreshold(HAND_START);
-
     gesture.enableProximity(true);
     gesture.enableGesture(true);
+    setGain(gainLevel);
   }
 
   Bridge.begin();

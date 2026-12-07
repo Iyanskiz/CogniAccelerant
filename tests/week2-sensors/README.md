@@ -1,6 +1,6 @@
 # Week 2: sensor test
 
-Makes sure both sensors and the piezo work before the game uses them.
+Makes sure both sensors and the piezo work before the game uses them. To test the LCD at the same time, use `tests/all-parts` instead.
 
 ## Hook-up
 
@@ -27,7 +27,7 @@ Found 0x5a - MPR121 touch sensor
 Playing a test tone
 Ready. Touch the MPR121 pins or swipe over the gesture sensor.
 Touched pad 0
-  up/down 3, left/right -64, 9 readings
+  up/down 3, left/right -64, 9 readings, gain 4x
 Swiped left
 ```
 
@@ -43,8 +43,8 @@ The "up/down, left/right" line shows how far the sensor thinks your hand moved. 
 - Only one found: swap the cables, one might be bad
 - No swipes: keep your hand 5-15 cm above it and go a bit slower
 - Swipes sometimes wrong: swipe all the way across in one smooth move
-- Numbers show up but no swipe: both numbers are under 20, so lower `MIN_MOVE` in `sketch.ino`
-- Nothing shows up at all: hand's too fast or too far, or lower `MIN_SAMPLES`
+- Numbers show up but no swipe: if it says 0-2 readings your hand maxed out the sensor (the gain drops by itself, so try again a little higher). If both numbers are under 20, lower `MIN_MOVE` in `sketch.ino`
+- Nothing shows up at all: hand's too fast or too far, or lower `HAND_START`
 - Swipes wrong every time (like up always says right): change `TURN` in `sketch.ino` to 1, 2 or 3
 - Want more range: lower `HAND_START` and `MIN_LIGHT` in `sketch.ino` (raise them if it picks up random swipes)
 - Wrong pad number: don't touch anything while it starts up

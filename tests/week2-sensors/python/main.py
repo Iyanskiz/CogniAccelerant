@@ -23,9 +23,9 @@ def on_swiped(direction):
     print("Swiped", direction)
 
 
-def on_swipe_info(move_ud, move_lr, samples):
+def on_swipe_info(move_ud, move_lr, readings, gain):
     if SHOW_SWIPE_NUMBERS:
-        print(f"  up/down {move_ud}, left/right {move_lr}, {samples} readings")
+        print(f"  up/down {move_ud}, left/right {move_lr}, {readings} readings, gain {gain}x")
 
 
 Bridge.provide("i2c_found", on_i2c_found)

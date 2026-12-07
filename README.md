@@ -15,6 +15,7 @@ A Simon-style memory game on the Arduino UNO Q. You repeat light and sound patte
 | root (`python/`, `sketch/`) | week 1: the 4 LEDs and the LED matrix |
 | `tests/week2-sensors` | touch + gesture sensors, piezo, LEDs flashing on each swipe/touch |
 | `tests/week3-lcd` | the 16x2 LCD showing a score and trend arrow |
+| `tests/all-parts` | everything at once, the LCD shows what the sensors pick up |
 
 Each folder has its own README with what you should see.
 
