@@ -8,18 +8,33 @@ A Simon-style memory game on the Arduino UNO Q. You repeat light and sound patte
 - `sketch/sketch.ino` runs on the STM32 chip and controls the LEDs and LED matrix
 - they talk to each other with Bridge
 
-## Week 1 test
+## Tests
 
-Wiring on the breadboard:
-
-| LED | Pin |
+| Folder | What it tests |
 | --- | --- |
-| Red | D2 |
-| Blue | D3 |
-| Yellow | D4 |
-| Green | D5 |
+| root (`python/`, `sketch/`) | week 1: the 4 LEDs and the LED matrix |
+| `tests/week2-sensors` | touch + gesture sensors, piezo, LEDs flashing on each swipe/touch |
+| `tests/week3-lcd` | the 16x2 LCD showing a score and trend arrow |
 
-Each LED goes through a resistor to GND.
+Each folder has its own README with what you should see.
+
+## All the pins
+
+| Part | Pin |
+| --- | --- |
+| Red LED | D2 |
+| Blue LED | D3 |
+| Yellow LED | D4 |
+| Green LED | D5 |
+| LCD RS | D7 |
+| LCD E | D8 |
+| Piezo | D9 |
+| LCD DB4-DB7 | D10-D13 |
+| Gesture + touch sensors | Qwiic port |
+
+Each LED goes through a 180Ω resistor to GND. Full LCD wiring is in `tests/week3-lcd/README.md`.
+
+## Week 1 test
 
 To run it, make a new app in App Lab, paste in `python/main.py` and `sketch/sketch.ino`, and hit Run.
 
