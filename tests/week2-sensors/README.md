@@ -18,6 +18,8 @@ Add these in App Lab before running:
 
 ## What you should see
 
+When it starts, the LEDs light up one at a time: red, blue, yellow, green. If one stays dark, check that LED's wiring (the long leg goes toward the pin).
+
 ```
 Scanning the Qwiic port...
 Found 0x39 - APDS9960 gesture sensor
@@ -25,12 +27,15 @@ Found 0x5a - MPR121 touch sensor
 Playing a test tone
 Ready. Touch the MPR121 pins or swipe over the gesture sensor.
 Touched pad 0
+  up/down 3, left/right -64, 9 readings
 Swiped left
 ```
 
 And a half second beep if the piezo is hooked up.
 
-If the LEDs are hooked up, each swipe or touch flashes its color: up or pad 0 = red, right or pad 1 = blue, down or pad 2 = yellow, left or pad 3 = green.
+Each swipe or touch flashes its color: up or pad 0 = red, right or pad 1 = blue, down or pad 2 = yellow, left or pad 3 = green.
+
+The "up/down, left/right" line shows how far the sensor thinks your hand moved. The bigger number decides the direction. Turn it off with `SHOW_SWIPE_NUMBERS` in `main.py`.
 
 ## If something's off
 
@@ -38,7 +43,9 @@ If the LEDs are hooked up, each swipe or touch flashes its color: up or pad 0 = 
 - Only one found: swap the cables, one might be bad
 - No swipes: keep your hand 5-15 cm above it and go a bit slower
 - Swipes sometimes wrong: swipe all the way across in one smooth move
-- Swipes wrong every time: swap the words in `FIX_DIRECTION` in `main.py`
+- Numbers show up but no swipe: both numbers are under 20, so lower `MIN_MOVE` in `sketch.ino`
+- Nothing shows up at all: hand's too fast or too far, or lower `MIN_SAMPLES`
+- Swipes wrong every time (like up always says right): change `TURN` in `sketch.ino` to 1, 2 or 3
 - Want more range: lower `HAND_START` and `MIN_LIGHT` in `sketch.ino` (raise them if it picks up random swipes)
 - Wrong pad number: don't touch anything while it starts up
 - Pads go off by themselves: raise `TOUCH_LEVEL` and `RELEASE_LEVEL`. Missing touches: lower them

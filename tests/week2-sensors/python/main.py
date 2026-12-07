@@ -6,9 +6,9 @@ import time
 SENSORS = {0x39: "APDS9960 gesture sensor", 0x5A: "MPR121 touch sensor"}
 started = False
 
-# only change this if a direction is wrong EVERY time
-# like if left always shows right, do "left": "right", "right": "left"
-FIX_DIRECTION = {"up": "up", "down": "down", "left": "left", "right": "right"}
+# shows the numbers behind each swipe so you can tune sketch.ino
+# turn it off once swipes are working
+SHOW_SWIPE_NUMBERS = True
 
 
 def on_i2c_found(addr):
@@ -20,12 +20,18 @@ def on_touched(pad):
 
 
 def on_swiped(direction):
-    print("Swiped", FIX_DIRECTION[direction])
+    print("Swiped", direction)
+
+
+def on_swipe_info(move_ud, move_lr, samples):
+    if SHOW_SWIPE_NUMBERS:
+        print(f"  up/down {move_ud}, left/right {move_lr}, {samples} readings")
 
 
 Bridge.provide("i2c_found", on_i2c_found)
 Bridge.provide("touched", on_touched)
 Bridge.provide("swiped", on_swiped)
+Bridge.provide("swipe_info", on_swipe_info)
 
 
 def loop():
