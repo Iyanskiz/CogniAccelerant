@@ -1,54 +1,37 @@
-# All parts test
+# Direction game
 
-Runs everything at once: LEDs, piezo, touch pads, gesture sensor and the LCD. The LCD shows what the sensors pick up, so you can test without watching the console.
-
-Use this one instead of running the week 2 and week 3 tests separately.
+An LED lights up, you swipe toward it over the gesture sensor (or touch its pad), and the speaker plays a chirp if you're right or a buzz if you're wrong or too slow. No LCD.
 
 ## Hook-up
 
 | Part | Pin |
 | --- | --- |
-| Red, blue, yellow, green LEDs | D2, D3, D4, D5 (each through a 180Ω resistor to GND) |
-| Piezo | D9 and GND |
+| Red, blue, yellow, green LEDs | D2, D3, D4, D5 (each through a 180Ω resistor, short leg to GND) |
+| Piezo / speaker | D9 and GND, or D9 and D10 for about double the volume (cone speaker: add a 100Ω resistor) |
 | Gesture + touch sensors | Qwiic port (UNO Q → APDS9960 → MPR121) |
-| LCD | see the table in `tests/week3-lcd/README.md` (RS D7, E D8, DB4-DB7 D10-D13, R/W to GND) |
+
+Put the 4 LEDs in a + around the gesture sensor. Touch pads 0-3 answer red, blue, yellow, green.
 
 ## Libraries
 
-Add these in App Lab before running:
+Add in App Lab before running:
 
-- Adafruit MPR121
 - Adafruit APDS9960 Library
 - Adafruit BusIO
 
-## What you should see
+(The touch chip is set up by hand in the sketch, because the Adafruit MPR121 library can't read it on the UNO Q.)
 
-1. LCD: "checking LEDs..." while the LEDs light up one at a time (red, blue, yellow, green)
-2. LCD: "Touch: OK / Gesture: OK" (says "missing" if a sensor isn't found)
-3. A half second beep, then the LCD says "Found 2 sensors / Swipe or touch!"
-4. Swipe over the sensor: its LED flashes and the LCD says something like "Swiped left / UD 3 LR -64"
-5. Touch a pad: its LED flashes and the LCD says "Touched pad 0"
+## How it plays
 
-The console prints a line for every swipe, even missed ones:
+1. The LEDs light up one at a time as a wiring check.
+2. Calibration: each LED lights up and you swipe toward it twice. It learns which way each LED is, so it doesn't matter how the sensor is turned.
+3. Game: an LED lights up, you have 6 seconds to swipe toward it or touch its pad.
 
-```
-  up/down 3, left/right -64, 9 readings, gain 4x
-Swiped left
-```
+Sounds: short tick = go, rising chirp = right, buzz = wrong or too slow, two blips = it didn't catch the swipe (no point lost).
 
 ## If something's off
 
-LCD:
-- Backlight on but nothing at all, not even "checking LEDs": contrast. Connect V0 straight to GND (skip the resistor)
-- Top row is solid boxes: the LCD isn't starting. Check RS, E, DB4-DB7, and that R/W is on GND
-- Random letters: one of DB4-DB7 is in the wrong pin
-
-Swipes:
-- "Miss: too close": your hand maxed out the sensor. The gain drops by itself after each one, so swipe a couple more times or keep your hand a little higher
-- "Miss: too small": it saw you but couldn't tell the direction. Swipe all the way across in one smooth move, or lower `MIN_MOVE` in `sketch.ino`
-- Nothing shows up at all when you swipe: get closer or go slower, or lower `HAND_START`
-- Swipes wrong every time (like up always says right): change `TURN` in `sketch.ino` to 1, 2 or 3
-
-Touch:
+- "Missed swipe: too close": swipe 5-10 cm above the sensor
+- "Missed swipe: went diagonal": swipe straight toward the LED, all the way past the sensor
+- Rounds keep timing out: the console prints what the sensor saw that round. If it's almost nothing, get closer or lower `HAND_START`
 - Pads go off by themselves: raise `TOUCH_LEVEL` and `RELEASE_LEVEL`. Missing touches: lower them
-- Don't touch the pads while it starts up
