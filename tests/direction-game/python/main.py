@@ -1,0 +1,1 @@
+pbpaste > tests/direction-game/python/main.py
