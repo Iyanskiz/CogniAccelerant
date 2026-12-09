@@ -16,8 +16,14 @@ A Simon-style memory game on the Arduino UNO Q. You repeat light and sound patte
 | `tests/week2-sensors` | touch + gesture sensors, piezo, LEDs flashing on each swipe/touch |
 | `tests/week3-lcd` | the 16x2 LCD showing a score and trend arrow |
 | `tests/all-parts` | everything at once, the LCD shows what the sensors pick up |
+| `tests/direction-game` | an LED lights up, you swipe toward it or touch its pad, chirp if right, buzz if wrong |
 
 Each folder has its own README with what you should see.
+
+## Plans
+
+- [Code plan](docs/code-plan.md): flowchart and pseudocode for the full game
+- [Test plan](docs/test-plan.md): how I'm testing each part, what passed so far, and data tables
 
 ## All the pins
 
