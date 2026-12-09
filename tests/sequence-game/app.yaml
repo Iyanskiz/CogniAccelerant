@@ -1,0 +1,3 @@
+name: CogniAccelerant sequence game
+description: Simon-style memory game. The LEDs play a pattern, you repeat it by swiping toward each LED (or touching its pad).
+icon: 🧠
