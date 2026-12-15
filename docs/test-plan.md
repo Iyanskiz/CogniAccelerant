@@ -39,6 +39,21 @@ Swipe 5-10 cm above the sensor, straight toward each LED. Missed = two blips (it
 
 The console prints the numbers behind every swipe (`swipe_info`), so I'll save those too and graph how far each swipe moved.
 
+## Swipe angles so far
+
+These are the angles the sensor read for each LED while I was fixing the sequence game. I didn't count the swipes, so this shows where they land, not how accurate it is.
+
+| Toward | Lowest | Highest | Starting angle in the code |
+| --- | --- | --- | --- |
+| Yellow | 0° | 51° | 20° |
+| Blue | 69° | 125° | 95° |
+| Red | 177° | 236° | 210° |
+| Green | 258° | 299° | 275° |
+
+![Chart of the swipe angles for each LED](images/swipe-angles.png)
+
+The tightest gaps are yellow to blue (18°) and red to green (22°), so those are the mix-ups to look for in the 20 swipe test.
+
 ## Touch pad data
 
 | Pad | Tries | Caught | Missed | Went off by itself |

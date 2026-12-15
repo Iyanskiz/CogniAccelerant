@@ -17,6 +17,7 @@ A Simon-style memory game on the Arduino UNO Q. You repeat light and sound patte
 | `tests/week3-lcd` | the 16x2 LCD showing a score and trend arrow |
 | `tests/all-parts` | everything at once, the LCD shows what the sensors pick up |
 | `tests/direction-game` | an LED lights up, you swipe toward it or touch its pad, chirp if right, buzz if wrong |
+| `tests/sequence-game` | **the newest version**: the memory game itself, the LEDs play a pattern and you repeat it |
 
 Each folder has its own README with what you should see.
 
@@ -27,6 +28,8 @@ Each folder has its own README with what you should see.
 
 ## All the pins
 
+![Circuit diagram of the sequence game](docs/images/wiring.png)
+
 | Part | Pin |
 | --- | --- |
 | Red LED | D2 |
@@ -35,9 +38,11 @@ Each folder has its own README with what you should see.
 | Green LED | D5 |
 | LCD RS | D7 |
 | LCD E | D8 |
-| Piezo | D9 |
+| Piezo | D9 and D10 (or D9 and GND, quieter) |
 | LCD DB4-DB7 | D10-D13 |
 | Gesture + touch sensors | Qwiic port |
+
+The piezo and the LCD both want D10, so right now it's one or the other.
 
 Each LED goes through a 180Ω resistor to GND. Full LCD wiring is in `tests/week3-lcd/README.md`.
 
