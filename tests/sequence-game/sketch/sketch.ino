@@ -5,9 +5,19 @@
 #include <Wire.h>
 #include <Adafruit_APDS9960.h>
 
+// the lcd and the louder speaker hookup both want D10 (it's lcd DB4), so it's one or
+// the other. with the lcd on, the piezo goes between D9 and GND (a bit quieter).
+// set this to false to unplug the lcd and get the louder D9 + D10 speaker back
+const bool USE_LCD = true;
+
 const int PIEZO_PIN = 9;
-const int PIEZO_PIN_2 = 10;   // optional, see beep()
+const int PIEZO_PIN_2 = USE_LCD ? -1 : 10;   // -1 = not used, see beep()
 const int LED_PINS[4] = {2, 3, 4, 5};  // red, blue, yellow, green
+
+// lcd pins, same as tests/week3-lcd (R/W goes to GND)
+const int LCD_RS = 7;
+const int LCD_E = 8;
+const int LCD_DATA[4] = {10, 11, 12, 13};  // lcd DB4, DB5, DB6, DB7
 const int LED_ON_MS = 400;
 
 // touch settings (higher = need to press harder)
@@ -84,15 +94,91 @@ void beep(int freq, int ms) {
   if (freq <= 0) return;
   long halfWave = 500000L / freq;
   long waves = (long)freq * ms / 1000;
+  bool twoPins = PIEZO_PIN_2 >= 0;   // off when the lcd has D10
   for (long i = 0; i < waves; i++) {
     digitalWrite(PIEZO_PIN, HIGH);
-    digitalWrite(PIEZO_PIN_2, LOW);
+    if (twoPins) digitalWrite(PIEZO_PIN_2, LOW);
     delayMicroseconds(halfWave);
     digitalWrite(PIEZO_PIN, LOW);
-    digitalWrite(PIEZO_PIN_2, HIGH);
+    if (twoPins) digitalWrite(PIEZO_PIN_2, HIGH);
     delayMicroseconds(halfWave);
   }
-  digitalWrite(PIEZO_PIN_2, LOW);
+  if (twoPins) digitalWrite(PIEZO_PIN_2, LOW);
+}
+
+// ---------- lcd ----------
+// same lcd code as tests/week3-lcd, talks to the lcd directly so there's no library
+
+// little arrows for the trend, python sends "\x01" for up and "\x02" for down
+byte upArrow[8]   = {0b00100, 0b01110, 0b10101, 0b00100, 0b00100, 0b00100, 0b00100, 0b00000};
+byte downArrow[8] = {0b00100, 0b00100, 0b00100, 0b00100, 0b10101, 0b01110, 0b00100, 0b00000};
+
+// the lcd only reads 4 bits at a time, it grabs them when E pulses
+void lcdSend4(byte bits) {
+  for (int i = 0; i < 4; i++) {
+    digitalWrite(LCD_DATA[i], ((bits >> i) & 1) ? HIGH : LOW);
+  }
+  digitalWrite(LCD_E, HIGH);
+  delayMicroseconds(1);
+  digitalWrite(LCD_E, LOW);
+  delayMicroseconds(100);
+}
+
+// RS low = command, RS high = a letter to show
+void lcdSend(byte value, bool isLetter) {
+  digitalWrite(LCD_RS, isLetter ? HIGH : LOW);
+  lcdSend4(value >> 4);
+  lcdSend4(value & 0x0F);
+}
+
+void lcdMakeChar(int slot, byte shape[8]) {
+  lcdSend(0x40 | (slot << 3), false);
+  for (int i = 0; i < 8; i++) {
+    lcdSend(shape[i], true);
+  }
+}
+
+void lcdStart() {
+  pinMode(LCD_RS, OUTPUT);
+  pinMode(LCD_E, OUTPUT);
+  for (int i = 0; i < 4; i++) {
+    pinMode(LCD_DATA[i], OUTPUT);
+  }
+  digitalWrite(LCD_RS, LOW);
+  digitalWrite(LCD_E, LOW);
+  delay(50);  // lcd needs a sec after power on
+
+  // the startup steps from the lcd's datasheet to get it into 4 bit mode
+  lcdSend4(0x03);
+  delay(5);
+  lcdSend4(0x03);
+  delay(5);
+  lcdSend4(0x03);
+  delayMicroseconds(150);
+  lcdSend4(0x02);
+
+  lcdSend(0x28, false);  // 2 lines
+  lcdSend(0x0C, false);  // screen on, no cursor
+  lcdSend(0x06, false);  // move right after each letter
+  lcdMakeChar(1, upArrow);
+  lcdMakeChar(2, downArrow);
+  lcdSend(0x01, false);  // clear
+  delay(2);
+}
+
+void lcdLine(int row, String text) {
+  lcdSend(row == 0 ? 0x80 : 0xC0, false);
+  // fill the rest with spaces so old letters don't stick around
+  for (int i = 0; i < 16; i++) {
+    lcdSend(i < (int)text.length() ? text[i] : ' ', true);
+  }
+}
+
+// python calls this to show 2 lines (16 letters each). takes about 7 ms
+void lcd_show(String top, String bottom) {
+  if (!USE_LCD) return;
+  lcdLine(0, top);
+  lcdLine(1, bottom);
 }
 
 void clearGesture();
@@ -513,9 +599,14 @@ void checkGesture() {
 
 void setup() {
   pinMode(PIEZO_PIN, OUTPUT);
-  pinMode(PIEZO_PIN_2, OUTPUT);
+  if (PIEZO_PIN_2 >= 0) pinMode(PIEZO_PIN_2, OUTPUT);
   for (int i = 0; i < 4; i++) {
     pinMode(LED_PINS[i], OUTPUT);
+  }
+
+  if (USE_LCD) {
+    lcdStart();
+    lcd_show("CogniAccelerant", "starting up...");
   }
 
   // quick check that all 4 leds are wired: red, blue, yellow, green
@@ -554,6 +645,7 @@ void setup() {
   Bridge.provide_safe("play_sound", play_sound);
   Bridge.provide_safe("play_note", play_note);
   Bridge.provide_safe("show_all", show_all);
+  Bridge.provide_safe("lcd_show", lcd_show);
 }
 
 void loop() {
