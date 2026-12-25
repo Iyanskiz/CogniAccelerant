@@ -17,7 +17,7 @@ A Simon-style memory game on the Arduino UNO Q. You repeat light and sound patte
 | `tests/week3-lcd` | the 16x2 LCD showing a score and trend arrow |
 | `tests/all-parts` | everything at once, the LCD shows what the sensors pick up |
 | `tests/direction-game` | an LED lights up, you swipe toward it or touch its pad, chirp if right, buzz if wrong |
-| `tests/sequence-game` | **the newest version**: the memory game itself, the LEDs play a pattern and you repeat it |
+| `tests/sequence-game` | **the newest version**: the memory game itself, the LEDs play a pattern and you repeat it. Saves every round and shows the score on the LCD |
 
 Each folder has its own README with what you should see.
 

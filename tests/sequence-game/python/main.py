@@ -11,12 +11,31 @@
 # hand heading back into position, so you don't have to lift it out of the way
 
 from arduino.app_utils import *
+import csv
 import math
 import queue
 import random
 import time
+from datetime import datetime
+from pathlib import Path
 
 GAME = "sequence"    # "sequence" or "direction"
+
+# saving: every round goes in rounds.csv and every game goes in sessions.csv, in a
+# data folder next to the python folder. they stay there after you turn it off, so
+# the high score and trend arrow remember your old games (and the dashboard can
+# graph them later). if that folder can't be made it saves in your home folder
+SAVE_ROUNDS = True
+SAVE_FOLDER = Path(__file__).resolve().parent.parent / "data"
+BACKUP_FOLDER = Path.home() / "cogniaccelerant-data"
+ROUND_COLUMNS = ["session", "round", "time", "level", "pattern", "result", "steps_right",
+                 "answered_with", "step_times", "avg_time"]
+SESSION_COLUMNS = ["session", "started", "ended", "rounds", "score", "best_ever",
+                   "avg_time", "swipes", "pads"]
+
+# lcd arrows the sketch made (custom characters 1 and 2)
+UP = "\x01"
+DOWN = "\x02"
 
 SENSORS = {0x39: "APDS9960 gesture sensor", 0x5A: "MPR121 touch sensor"}
 COLORS = ["red", "blue", "yellow", "green"]
@@ -257,6 +276,138 @@ def direction_round():
     time.sleep(PAUSE)
 
 
+# ---------- saving scores ----------
+
+save_folder = None
+past_scores = []     # the score from every saved game, oldest first
+session = None       # the game that's going right now
+
+
+def find_save_folder():
+    for folder in (SAVE_FOLDER, BACKUP_FOLDER):
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            test = folder / ".can_write"
+            test.write_text("ok")
+            test.unlink()
+            return folder
+        except OSError as e:
+            print(f"Can't save in {folder}: {e}")
+    return None
+
+
+# reads your old games so the high score and trend carry over after turning it off
+def load_past_scores():
+    past_scores.clear()
+    if save_folder is None:
+        return
+    path = save_folder / "sessions.csv"
+    if not path.exists():
+        return
+    try:
+        with open(path, newline="") as f:
+            for row in csv.DictReader(f):
+                try:
+                    past_scores.append(int(row["score"]))
+                except (KeyError, ValueError):
+                    pass   # skip a broken line instead of crashing
+    except OSError as e:
+        print("Couldn't read old games:", e)
+
+
+# adds one line to a csv, and the column names first if the file is new.
+# saving should never crash the game, so any problem just gets printed
+def save_row(name, columns, row):
+    if not SAVE_ROUNDS or save_folder is None:
+        return
+    path = save_folder / name
+    try:
+        is_new = not path.exists()
+        with open(path, "a", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=columns)
+            if is_new:
+                writer.writeheader()
+            writer.writerow(row)
+    except OSError as e:
+        print(f"Couldn't save to {name}: {e}")
+
+
+def now_text():
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def start_session():
+    global session
+    session = {
+        "id": datetime.now().strftime("%Y%m%d-%H%M%S"),
+        "started": now_text(),
+        "rounds": 0,
+        "times": [],
+        "swipes": 0,
+        "pads": 0,
+    }
+
+
+# one line per round: what the pattern was, if you got it, how you answered
+# each step (swipe or pad) and how long each step took
+def save_round(level, result, how, times):
+    session["rounds"] += 1
+    session["times"] += times
+    session["swipes"] += how.count("swipe")
+    session["pads"] += how.count("pad")
+    save_row("rounds.csv", ROUND_COLUMNS, {
+        "session": session["id"],
+        "round": session["rounds"],
+        "time": now_text(),
+        "level": level,
+        "pattern": " ".join(COLORS[l] for l in sequence),
+        "result": result,
+        "steps_right": len(times),
+        "answered_with": " ".join(how),
+        "step_times": " ".join(f"{t:.3f}" for t in times),
+        "avg_time": f"{sum(times) / len(times):.3f}" if times else "",
+    })
+
+
+# score = memory span, the longest pattern you got all the way right (0 if none)
+def save_session(score):
+    past_scores.append(score)
+    times = session["times"]
+    save_row("sessions.csv", SESSION_COLUMNS, {
+        "session": session["id"],
+        "started": session["started"],
+        "ended": now_text(),
+        "rounds": session["rounds"],
+        "score": score,
+        "best_ever": max(past_scores),
+        "avg_time": f"{sum(times) / len(times):.3f}" if times else "",
+        "swipes": session["swipes"],
+        "pads": session["pads"],
+    })
+
+
+# same as the week 3 lcd test: your last 3 games vs the 3 before that
+def get_trend():
+    if len(past_scores) < 6:
+        return "Trend: - wait"
+    recent = sum(past_scores[-3:]) / 3
+    before = sum(past_scores[-6:-3]) / 3
+    if recent > before:
+        return f"Trend: {UP} better"
+    if recent < before:
+        return f"Trend: {DOWN} worse"
+    return "Trend: - same"
+
+
+def high_score():
+    return max(past_scores + [best_level], default=0)
+
+
+# 2 lines of 16 letters on the lcd (does nothing if the sketch has USE_LCD off)
+def lcd(top, bottom=""):
+    Bridge.call("lcd_show", top[:16], bottom[:16])
+
+
 # ---------- sequence game ----------
 
 sequence = []
@@ -285,7 +436,9 @@ def sequence_round():
     global best_level, sequence
     if not sequence:
         sequence = [random.randrange(4) for _ in range(START_LENGTH)]
+        start_session()
         print("\nNew game! Watch the leds, then swipe toward them in the same order")
+        lcd("New game!", f"High score: {high_score()}")
         Bridge.call("play_sound", NEW_GAME)
         get_ready(3)
     else:
@@ -293,31 +446,40 @@ def sequence_round():
 
     level = len(sequence)
     print(f"\nLevel {level}: " + " ".join(COLORS[l] for l in sequence))
+    lcd(f"Level {level:<3}  Hi:{high_score()}", "Watch...")
     play_sequence()
+    lcd(f"Level {level:<3}  Hi:{high_score()}", "Your turn!")
     clear_answers()
     Bridge.call("play_sound", GO)
 
     times = []
+    how = []    # "swipe" or "pad" for each step
     step_start = time.time()
     for step, want in enumerate(sequence):
         # extra time for the first step so you can get your hand ready
         led, angle = wait_for_led(STEP_TIME + (2 if step == 0 else 0), want)
         if led is None:
             print(f"  too slow on step {step + 1}")
+            save_round(level, "too slow", how, times)
             game_over(level, want)
             return
+        how.append("pad" if angle is None else "swipe")
         if led != want:
             print(f"  step {step + 1}: you went {COLORS[led]}, it was {COLORS[want]}")
+            save_round(level, "wrong", how, times)
             game_over(level, want)
             return
         learn(led, angle)
         times.append(time.time() - step_start)
         step_start = time.time()
 
-    new_best = level > best_level
+    save_round(level, "passed", how, times)
+    new_best = level > high_score()
     best_level = max(best_level, level)
-    print(f"Got all {level}! avg {sum(times) / len(times):.2f}s per step, best level {best_level}"
+    avg = sum(times) / len(times)
+    print(f"Got all {level}! avg {avg:.2f}s per step, best level {best_level}"
           + (" - NEW BEST!" if new_best else ""))
+    lcd("NEW HIGH SCORE!" if new_best else f"Level {level} done!", f"{avg:.2f}s per step")
     Bridge.call("play_sound", NEW_BEST if new_best else LEVEL_UP)
     sequence.append(random.randrange(4))
     time.sleep(0.8)
@@ -333,10 +495,15 @@ def game_over(level, want):
         time.sleep(0.15)
     time.sleep(0.3)
     Bridge.call("play_sound", GAME_OVER)
-    reached = level - 1
-    print(f"Game over - you got through level {reached}, best ever {max(best_level, reached)}")
+    # the longest pattern you got all the way right. missing the very first one
+    # (length START_LENGTH) means you didn't finish any, so that's a 0
+    score = level - 1 if level > START_LENGTH else 0
+    save_session(score)
+    print(f"Game over - score {score}, high score {high_score()}, "
+          + get_trend().replace(UP, "up").replace(DOWN, "down"))
+    lcd(f"Score:{score:<3} Hi:{high_score()}", get_trend())
     sequence = []
-    time.sleep(1.5)
+    time.sleep(3)   # longer than before so you can read the lcd
 
 
 # every piezo has one pitch where it's way louder than the rest. this plays 8 pitches
@@ -358,9 +525,14 @@ def tone_test():
 
 
 def loop():
-    global started
+    global started, save_folder
 
     if not started:
+        if SAVE_ROUNDS:
+            save_folder = find_save_folder()
+            load_past_scores()
+            if save_folder:
+                print(f"Saving every round to {save_folder} ({len(past_scores)} old games found)")
         if TONE_TEST:
             tone_test()
         print("Scanning the Qwiic port...")
@@ -370,6 +542,7 @@ def loop():
                 print("MISSING:", name, "- check the Qwiic cable")
         print("Sensors:", Bridge.call("sensor_status"))
         print("Touch chip:", Bridge.call("touch_check"))
+        lcd("Warm up:", "swipe each LED")
         warm_up()
         started = True
 
